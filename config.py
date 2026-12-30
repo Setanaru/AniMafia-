@@ -28,6 +28,9 @@ MAX_IDLE = _int("MAX_IDLE", 4)  # ketma-ket shuncha raundda hech kim o'lmasa —
 REWARD_PLAY = _int("REWARD_PLAY", 10)  # har bir qatnashchiga
 REWARD_WIN = _int("REWARD_WIN", 25)    # g'olibga qo'shimcha
 
+# L ning to'pponchasi: butun o'yinda nechta o'q
+L_BULLETS = _int("L_BULLETS", 3)
+
 # admin
 ADMIN_IDS = {int(x) for x in (os.getenv("ADMIN_IDS") or "").replace(" ", "").split(",") if x}
 TEMP_ADMIN_DAILY_LIMIT = _int("TEMP_ADMIN_DAILY_LIMIT", 500)  # 24 soatda bera oladigan tanga

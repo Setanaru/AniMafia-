@@ -28,7 +28,8 @@ ROLES = {
                    "Kunduzi osilsangiz, sizga ovoz berganlardan bittasini o'zingiz bilan olib ketasiz."),
     # ---------- Shahar ----------
     "l": Role("🔍", "L", "Death Note", TOWN,
-              "Detektiv. Har tunda bir o'yinchi mafiya yoki yo'qligini tekshirasiz."),
+              "Detektiv. Har tunda yo'l tanlaysiz: bir o'yinchi mafiya yoki yo'qligini tekshirish YOKI "
+                    "🔫 to'pponchadan o'q uzish (butun o'yinda cheklangan o'q bor). Begunohni otib qo'ymang!"),
     "chopper": Role("🩺", "Chopper", "One Piece", TOWN,
                     "Doktor. Har tunda bir o'yinchini davolaysiz. O'zingizni faqat 1 marta davolay olasiz."),
     "kakashi": Role("🛡", "Kakashi", "Naruto", TOWN,

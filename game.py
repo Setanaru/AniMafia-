@@ -30,6 +30,7 @@ PROMPTS = {
     "track": "👁 Kimni kuzatasiz?",
     "vigil": "⚔ Kimni o'ldirasiz? (butun o'yinda faqat 1 marta)",
     "johan_kill": "👤 Kimni yo'q qilasiz?",
+    "shoot": "🔫 Kimni otasiz?",
 }
 EXTRA = {"misa": "silence", "aizen": "flip", "chopper": "heal", "kakashi": "protect",
          "l": "check", "hinata": "track", "johan": "johan_kill"}
@@ -94,6 +95,7 @@ class Player:
     vigil_used: bool = False
     gojo_used: bool = False
     shield: bool = False  # do'kondan olingan qalqon
+    bullets: int = 0      # L ning to'pponchasidagi o'qlar
 
 
 class Game:
@@ -269,6 +271,7 @@ class Game:
         for uid, p in self.players.items():
             p.role = assigned[uid]
             p.shield = db.qty(uid, "shield") > 0
+            p.bullets = config.L_BULLETS if p.role == "l" else 0
             if uid in used and db.consume(uid, f"role:{p.role}"):
                 self.used_tickets.append((uid, p.role))
                 if not db.qty(uid, f"role:{p.role}"):
@@ -288,6 +291,8 @@ class Game:
                 text += "\n\n🎟 Rol chiptangiz ishlatildi."
             elif wishes.get(p.uid):
                 text += "\n\n🎟 Bu o'yinda chiptangiz ishlamadi — u saqlanib qoldi."
+            if p.role == "l":
+                text += f"\n\n🔫 To'pponchangizda {p.bullets} ta o'q bor."
             if p.shield:
                 text += "\n\n🛡 Qalqoningiz tayyor."
             await self.dm(p.uid, text)
@@ -330,28 +335,54 @@ class Game:
             res.append(q)
         return res
 
-    async def send_prompt(self, p, kind):
-        rows = [[InlineKeyboardButton(text=q.name[:30], callback_data=f"na:{self.chat_id}:{kind}:{q.uid}")]
+    def night_menu(self, p, kind):
+        """(matn, tugmalar). L uchun 'check' menyusi ostida 🔫 tugmasi bor."""
+        c = self.chat_id
+        rows = [[InlineKeyboardButton(text=q.name[:30], callback_data=f"na:{c}:{kind}:{q.uid}")]
                 for q in self.targets_for(p, kind)]
-        rows.append([InlineKeyboardButton(text="⏭ O'tkazib yuborish",
-                                          callback_data=f"na:{self.chat_id}:{kind}:0")])
-        msg = await self.dm(p.uid, f"🌙 <b>{self.round}-tun</b>\n{PROMPTS[kind]}",
-                            InlineKeyboardMarkup(inline_keyboard=rows))
+        text = f"🌙 <b>{self.round}-tun</b>\n{PROMPTS[kind]}"
+        if kind == "shoot":
+            text += f"\n🔫 Qolgan o'q: {p.bullets}"
+            rows.append([InlineKeyboardButton(text="⬅ Tekshirishga qaytish", callback_data=f"na:{c}:back:0")])
+        else:
+            if kind == "check" and p.role == "l" and p.bullets > 0:
+                rows.append([InlineKeyboardButton(text=f"🔫 Otish ({p.bullets} ta o'q)",
+                                                  callback_data=f"na:{c}:gun:0")])
+            rows.append([InlineKeyboardButton(text="⏭ O'tkazib yuborish", callback_data=f"na:{c}:{kind}:0")])
+        return text, InlineKeyboardMarkup(inline_keyboard=rows)
+
+    def l_menu(self, uid, shoot):
+        """L ning tekshirish va otish menyulari orasida almashish."""
+        p = self.players.get(uid)
+        if self.state != NIGHT or not p or not p.alive or p.role != "l" or (uid, "check") not in self.pending:
+            return False, "Bu tanlov endi mumkin emas.", None
+        if shoot and p.bullets <= 0:
+            return False, "O'qingiz qolmagan.", None
+        text, markup = self.night_menu(p, "shoot" if shoot else "check")
+        return True, text, markup
+
+    async def send_prompt(self, p, kind):
+        text, markup = self.night_menu(p, kind)
+        msg = await self.dm(p.uid, text, markup)
         if msg is None:
             self.pending.discard((p.uid, kind))
             self.night_actions[(p.uid, kind)] = None
 
     async def handle_night(self, uid, kind, target):
-        if self.state != NIGHT or (uid, kind) not in self.pending:
+        # L o'qni "check" bilan bir tanlov qiladi: tekshirish yoki otish
+        slot = (uid, "check") if kind == "shoot" else (uid, kind)
+        if self.state != NIGHT or slot not in self.pending:
             return False, "Bu tanlov endi mumkin emas."
         p = self.players.get(uid)
         if not p or not p.alive:
             return False, "Siz o'yinda emassiz."
+        if kind == "shoot" and (p.role != "l" or p.bullets <= 0 or not target):
+            return False, "Otib bo'lmaydi."
         if target:
             if target not in [q.uid for q in self.targets_for(p, kind)]:
                 return False, "Noto'g'ri tanlov."
         self.night_actions[(uid, kind)] = target or None
-        self.pending.discard((uid, kind))
+        self.pending.discard(slot)
         if kind == "kill" and target:
             for m in self.alive():
                 if self.team(m) == MAFIA and m.uid != uid:
@@ -359,7 +390,7 @@ class Game:
         if not self.pending:
             self.night_event.set()
         label = self.players[target].name if target else "o'tkazib yuborildi"
-        return True, f"✅ Tanlov: {label}"
+        return True, f"{'🔫 O' + chr(39) + 'q uzildi' if kind == 'shoot' else '✅ Tanlov'}: {label}"
 
     async def mafia_chat(self, uid, text):
         p = self.players.get(uid)
@@ -428,12 +459,15 @@ class Game:
         heal = {t: a for a, t in acts("heal")}
         for a, t in acts("vigil"):
             self.players[a].vigil_used = True
+        for a, t in acts("shoot"):
+            self.players[a].bullets -= 1
+            note(a, f"🔫 Siz {self.nm(t)} ga o'q uzdingiz. Qolgan o'q: {self.players[a].bullets}")
         for a, t in acts("heal"):
             if a == t:
                 self.players[a].heal_self_used = True
 
         targets = []
-        for kind in ("kill", "vigil", "johan_kill"):
+        for kind in ("kill", "shoot", "vigil", "johan_kill"):
             for _, t in acts(kind):
                 if t not in targets:
                     targets.append(t)

@@ -60,6 +60,10 @@ Eski papkadagi `.env` va `stats.db` fayllarini yangi papkaga ko'chiring. `.env` 
 
 Ikkinchi va undan keyingi mafiyalar Misa, Aizen, Madara orasidan tasodifiy tanlanadi.
 
+## L ning to'pponchasi
+
+L har tunda bitta harakat tanlaydi: 🔍 tekshirish yoki tekshirish tugmalari ostidagi 🔫 **Otish** tugmasi. O'q butun o'yinda cheklangan (`L_BULLETS`, odatda 3). Otilgan o'yinchi doktor, Kakashi, Gojo yoki qalqon himoyasi bo'lmasa o'ladi. Begunoh shaharlikni otib qo'yish mumkin, shuning uchun ehtiyot bo'ling.
+
 ## G'alaba shartlari
 
 - **Shahar:** barcha mafiya va Johan yo'q qilinsa.

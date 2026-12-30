@@ -216,6 +216,15 @@ async def cb_night(call: CallbackQuery):
     if not game:
         await call.answer("O'yin tugagan.", show_alert=True)
         return
+    if kind in ("gun", "back"):  # L: tekshirish <-> otish menyusi
+        ok, text, markup = game.l_menu(call.from_user.id, kind == "gun")
+        await call.answer(None if ok else text, show_alert=not ok)
+        if ok and call.message:
+            try:
+                await call.message.edit_text(text, reply_markup=markup)
+            except TelegramAPIError:
+                pass
+        return
     ok, text = await game.handle_night(call.from_user.id, kind, target)
     await call.answer(None if ok else text, show_alert=not ok)
     if ok and call.message:
